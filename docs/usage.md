@@ -286,3 +286,44 @@ The caller must protect release tags and require human review. The workflow curr
 then creates provenance from its checksum manifest. Optional evidence must be a single named file from a workflow
 artifact produced earlier in the same run. The major compatibility tag moves only after the release, provenance, and
 optional evidence upload succeed. Consumers must verify provenance before trusting downloaded artifacts.
+
+## Deploy a static site to Firebase Hosting
+
+```yaml
+jobs:
+  sbom:
+    permissions:
+      contents: read
+    uses: shiftleftcyber/supply-chain-workflows/.github/workflows/source-sbom-node.yml@FULL_COMMIT_SHA
+    with:
+      node-version: "24"
+      secure-sbom-signing-key-id: ${{ vars.SECURE_SBOM_SIGNING_KEY_ID }}
+      file-prefix: example-site
+      artifact-name: site-sbom
+    secrets:
+      secure-sbom-api-key: ${{ secrets.SECURE_SBOM_API_KEY }}
+
+  deploy:
+    needs: sbom
+    permissions:
+      contents: read
+      id-token: write
+    uses: shiftleftcyber/supply-chain-workflows/.github/workflows/deploy-firebase-hosting.yml@FULL_COMMIT_SHA
+    with:
+      environment: prod
+      node-version: "24"
+      build-script: build
+      build-env: |
+        VITE_APP_ENV=prod
+      firebase-project-id: example-project
+      hosting-site: example-site
+      workload-identity-provider: ${{ vars.FIREBASE_WORKLOAD_IDENTITY_PROVIDER }}
+      service-account: ${{ vars.FIREBASE_DEPLOY_SERVICE_ACCOUNT }}
+      evidence-artifact-name: site-sbom
+```
+
+The workflow never creates Hosting sites; manage them with infrastructure code. `build-env` accepts only `VITE_*`
+variables because every value is compiled into the public site bundle; never pass secrets. The federation binding
+should be scoped to the caller repository, the GitHub environment, and the caller's deploy workflow on protected refs.
+The optional evidence artifact is published under `evidence-path` (default `.well-known/sbom`) so visitors can verify
+the site's own SBOM.
