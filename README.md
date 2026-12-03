@@ -12,6 +12,7 @@ arbitrary shell commands or inheriting all caller secrets.
 | `build-container-gar.yml` | Build and push an OCI image to Google Artifact Registry, generate SLSA build provenance, and optionally sign it with Cosign. |
 | `build-container-registry.yml` | Build, attest, and sign an image for GHCR or another token-authenticated OCI registry. |
 | `container-sbom.yml` | Generate, sign, and verify an SBOM for a digest-qualified container image. |
+| `deploy-firebase-hosting.yml` | Build a static Node site and deploy it to an existing Firebase Hosting site with GitHub OIDC, optionally publishing a signed SBOM with it. |
 | `go-ci.yml` | Format, vet, test, build, and optionally smoke-test a Go container. |
 | `verify-container.yml` | Verify GitHub build provenance and an optional Cosign keyless signature for a digest-qualified OCI image, optionally through a protected environment. |
 | `release-go.yml` | Build and publish a tagged Go release, attest its checksums, optionally attach evidence, and update its major tag. |
