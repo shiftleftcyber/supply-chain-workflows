@@ -68,8 +68,11 @@ on:
         type: string
         default: .well-known/sbom
 
+# Reusable workflows cannot elevate permissions reduced earlier in the call chain.
+# Keep the deploy job's federation scope available here.
 permissions:
   contents: read
+  id-token: write
 
 jobs:
   deploy:
