@@ -3,6 +3,12 @@ name: Generate and Protect Node Source SBOM
 on:
   workflow_call:
     inputs:
+      environment:
+        description: >-
+          GitHub environment that holds the signing settings. It must define the SECURE_SBOM_API_URL and
+          SECURE_SBOM_SIGNING_KEY_ID variables and the SECURE_SBOM_API_KEY secret.
+        required: true
+        type: string
       source-directory:
         description: Node project directory relative to the repository root.
         required: false
@@ -22,10 +28,6 @@ on:
         required: false
         type: boolean
         default: false
-      secure-sbom-signing-key-id:
-        description: SecureSBOM signing-key identifier.
-        required: true
-        type: string
       file-prefix:
         description: Safe filename prefix.
         required: true
@@ -36,9 +38,11 @@ on:
         type: string
         default: signed-node-sbom
     secrets:
-      secure-sbom-api-key:
-        description: SecureSBOM API key.
-        required: true
+      # Declared so the job can read it; GitHub supplies the environment
+      # secret, which takes precedence over anything the caller passes.
+      SECURE_SBOM_API_KEY:
+        description: Do not pass. Read from the SECURE_SBOM_API_KEY secret of the environment.
+        required: false
 
 permissions:
   contents: read
@@ -49,9 +53,12 @@ jobs:
     if: github.event_name != 'pull_request' && github.event_name != 'pull_request_target'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    environment: ${{ inputs.environment }}
     permissions:
       contents: read
     steps:
+      # Caller inputs are evaluated before this job enters its environment,
+      # so the signing settings are read here rather than passed in.
       - name: Validate inputs
         id: files
         shell: bash
@@ -60,9 +67,25 @@ jobs:
           CDXGEN_VERSION: ${{ inputs.cdxgen-version }}
           FILE_PREFIX: ${{ inputs.file-prefix }}
           NODE_VERSION: ${{ inputs.node-version }}
+          SECURE_SBOM_API_KEY_SET: ${{ secrets.SECURE_SBOM_API_KEY != '' }}
+          SECURE_SBOM_API_URL: ${{ vars.SECURE_SBOM_API_URL }}
+          SECURE_SBOM_ENVIRONMENT: ${{ inputs.environment }}
+          SECURE_SBOM_SIGNING_KEY_ID: ${{ vars.SECURE_SBOM_SIGNING_KEY_ID }}
           SOURCE_DIRECTORY: ${{ inputs.source-directory }}
         run: |
           set -euo pipefail
+          if [[ ! "${SECURE_SBOM_API_URL}" =~ ^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._/-]*)?$ ]]; then
+            echo "SECURE_SBOM_API_URL in the ${SECURE_SBOM_ENVIRONMENT} environment is missing or not an https URL."
+            exit 1
+          fi
+          if [[ ! "${SECURE_SBOM_SIGNING_KEY_ID}" =~ ^[A-Za-z0-9-]{1,128}$ ]]; then
+            echo "SECURE_SBOM_SIGNING_KEY_ID in the ${SECURE_SBOM_ENVIRONMENT} environment is missing or invalid."
+            exit 1
+          fi
+          if [[ "${SECURE_SBOM_API_KEY_SET}" != "true" ]]; then
+            echo "The SECURE_SBOM_API_KEY secret is missing from the ${SECURE_SBOM_ENVIRONMENT} environment."
+            exit 1
+          fi
           if [[ ! "${SOURCE_DIRECTORY}" =~ ^[A-Za-z0-9._/-]+$ ]] \
             || [[ "${SOURCE_DIRECTORY}" == /* ]] \
             || [[ "${SOURCE_DIRECTORY}" == *".."* ]] \
@@ -119,16 +142,18 @@ jobs:
         with:
           sbom_file: ${{ steps.files.outputs.unsigned }}
           secure_sbom_action: sign_sbom
-          secure_sbom_api_key: ${{ secrets.secure-sbom-api-key }}
-          secure_sbom_signing_key_id: ${{ inputs.secure-sbom-signing-key-id }}
+          secure_sbom_api_key: ${{ secrets.SECURE_SBOM_API_KEY }}
+          secure_sbom_api_url: ${{ vars.SECURE_SBOM_API_URL }}
+          secure_sbom_signing_key_id: ${{ vars.SECURE_SBOM_SIGNING_KEY_ID }}
 
       - name: Verify signed Node SBOM
         uses: shiftleftcyber/secure-sbom-action@542dffaadd81bc0614947d749720558a399e6454 # v2.4.0
         with:
           sbom_file: ${{ steps.files.outputs.signed }}
           secure_sbom_action: verify_sbom
-          secure_sbom_api_key: ${{ secrets.secure-sbom-api-key }}
-          secure_sbom_signing_key_id: ${{ inputs.secure-sbom-signing-key-id }}
+          secure_sbom_api_key: ${{ secrets.SECURE_SBOM_API_KEY }}
+          secure_sbom_api_url: ${{ vars.SECURE_SBOM_API_URL }}
+          secure_sbom_signing_key_id: ${{ vars.SECURE_SBOM_SIGNING_KEY_ID }}
 
       - name: Upload Node SBOM evidence
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
