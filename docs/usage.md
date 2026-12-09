@@ -300,6 +300,8 @@ jobs:
       node-version: "24"
       file-prefix: example-site
       artifact-name: site-sbom
+    # Environment secrets reach a reusable workflow only through inherit.
+    secrets: inherit # zizmor: ignore[secrets-inherit]
 
   deploy:
     needs: sbom
@@ -320,7 +322,8 @@ jobs:
 ```
 
 `source-sbom-node.yml` signs in the same environment. It must define the `SECURE_SBOM_API_URL` and
-`SECURE_SBOM_SIGNING_KEY_ID` variables and the `SECURE_SBOM_API_KEY` secret; the job fails if any is missing. A protected
+`SECURE_SBOM_SIGNING_KEY_ID` variables and the `SECURE_SBOM_API_KEY` secret; the job fails if any is missing. Call it
+with `secrets: inherit`, because GitHub only exposes environment secrets to a reusable workflow that inherits secrets. A protected
 environment asks for approval once for each job that enters it, so a production release is approved twice.
 
 The deploy job reads its settings from the GitHub environment named by `environment`, because inputs are evaluated in
