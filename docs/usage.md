@@ -321,12 +321,11 @@ jobs:
       evidence-artifact-name: site-sbom
 ```
 
-Inputs are evaluated in the calling job, which cannot enter a GitHub environment, so `${{ vars.* }}` in `with:` only
-sees repository and organization variables. To keep per-environment settings in the environment, leave
-`firebase-project-id`, `workload-identity-provider` and `service-account` unset and define `FIREBASE_PROJECT_ID`,
-`FIREBASE_WORKLOAD_IDENTITY_PROVIDER` and `FIREBASE_SERVICE_ACCOUNT` as environment variables, and map build settings
-with `build-env-vars` (`VITE_NAME=VARIABLE_NAME`). The deploy job resolves both inside the environment, so environment
-values override repository and organization ones. Unset build variables become empty values.
+The deploy job reads its settings from the GitHub environment named by `environment`, because inputs are evaluated in
+the calling job before any environment applies. The environment must define `FIREBASE_PROJECT_ID`,
+`FIREBASE_WORKLOAD_IDENTITY_PROVIDER` and `FIREBASE_SERVICE_ACCOUNT`, plus every variable named in `build-env-vars`
+(`VITE_NAME=VARIABLE_NAME`). The job fails, naming the variable, if any of them is missing or invalid. Do not define
+the same names as repository or organization variables: GitHub would use those when the environment lacks them.
 
 The workflow never creates Hosting sites; manage them with infrastructure code. `build-env` accepts only `VITE_*`
 variables because every value is compiled into the public site bundle; never pass secrets. The federation binding
