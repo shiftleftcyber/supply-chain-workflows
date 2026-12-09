@@ -296,12 +296,10 @@ jobs:
       contents: read
     uses: shiftleftcyber/supply-chain-workflows/.github/workflows/source-sbom-node.yml@FULL_COMMIT_SHA
     with:
+      environment: prod
       node-version: "24"
-      secure-sbom-signing-key-id: ${{ vars.SECURE_SBOM_SIGNING_KEY_ID }}
       file-prefix: example-site
       artifact-name: site-sbom
-    secrets:
-      secure-sbom-api-key: ${{ secrets.SECURE_SBOM_API_KEY }}
 
   deploy:
     needs: sbom
@@ -320,6 +318,10 @@ jobs:
       hosting-site: example-site
       evidence-artifact-name: site-sbom
 ```
+
+`source-sbom-node.yml` signs in the same environment. It must define the `SECURE_SBOM_API_URL` and
+`SECURE_SBOM_SIGNING_KEY_ID` variables and the `SECURE_SBOM_API_KEY` secret; the job fails if any is missing. A protected
+environment asks for approval once for each job that enters it, so a production release is approved twice.
 
 The deploy job reads its settings from the GitHub environment named by `environment`, because inputs are evaluated in
 the calling job before any environment applies. The environment must define `FIREBASE_PROJECT_ID`,
