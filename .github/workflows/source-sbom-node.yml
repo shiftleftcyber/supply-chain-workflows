@@ -38,12 +38,12 @@ on:
         type: string
         default: signed-node-sbom
     secrets:
-      # Environment secrets reach this workflow only when the caller uses
-      # secrets: inherit; the environment's value then takes precedence.
+      # The caller must pass this name for the job to see the secret. Running
+      # in the environment, the job then gets the environment's value.
       SECURE_SBOM_API_KEY:
         description: >-
-          Do not pass explicitly. Call this workflow with secrets: inherit so the job can read the environment's
-          SECURE_SBOM_API_KEY secret.
+          Pass as secrets.SECURE_SBOM_API_KEY. The job uses the SECURE_SBOM_API_KEY secret of the environment, which
+          replaces whatever the caller passes.
         required: false
 
 permissions:
@@ -85,7 +85,7 @@ jobs:
             exit 1
           fi
           if [[ "${SECURE_SBOM_API_KEY_SET}" != "true" ]]; then
-            echo "The SECURE_SBOM_API_KEY secret is missing from the ${SECURE_SBOM_ENVIRONMENT} environment, or the caller did not use secrets: inherit."
+            echo "The SECURE_SBOM_API_KEY secret is missing from the ${SECURE_SBOM_ENVIRONMENT} environment, or the caller did not pass SECURE_SBOM_API_KEY."
             exit 1
           fi
           if [[ ! "${SOURCE_DIRECTORY}" =~ ^[A-Za-z0-9._/-]+$ ]] \
