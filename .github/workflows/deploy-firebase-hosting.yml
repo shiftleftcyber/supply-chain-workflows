@@ -26,6 +26,14 @@ on:
         required: false
         type: string
         default: ""
+      build-env-vars:
+        description: >-
+          Newline-separated VITE_NAME=VARIABLE_NAME entries. Each value is read from that GitHub configuration
+          variable inside the deploy environment, so environment variables override repository and organization
+          ones. Unset variables build as empty values. Values become public in the site bundle.
+        required: false
+        type: string
+        default: ""
       public-directory:
         description: Build output directory relative to the working directory.
         required: false
@@ -37,9 +45,10 @@ on:
         type: string
         default: firebase.json
       firebase-project-id:
-        description: Google Cloud project that owns the Hosting site.
-        required: true
+        description: Google Cloud project that owns the Hosting site. Defaults to the FIREBASE_PROJECT_ID variable.
+        required: false
         type: string
+        default: ""
       hosting-site:
         description: Existing Firebase Hosting site ID. The workflow never creates sites.
         required: true
@@ -50,13 +59,17 @@ on:
         type: string
         default: 13.35.1
       workload-identity-provider:
-        description: Full Workload Identity Provider resource name.
-        required: true
+        description: >-
+          Full Workload Identity Provider resource name. Defaults to the FIREBASE_WORKLOAD_IDENTITY_PROVIDER
+          variable.
+        required: false
         type: string
+        default: ""
       service-account:
-        description: Deployment service account email.
-        required: true
+        description: Deployment service account email. Defaults to the FIREBASE_SERVICE_ACCOUNT variable.
+        required: false
         type: string
+        default: ""
       evidence-artifact-name:
         description: Optional artifact (for example a signed SBOM) published with the site.
         required: false
@@ -87,22 +100,26 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - name: Validate inputs
+      # Inputs are evaluated by the caller before this job enters its
+      # environment, so environment-scoped settings are resolved here.
+      - name: Resolve and validate inputs
+        id: settings
         shell: bash
         env:
           BUILD_ENV: ${{ inputs.build-env }}
+          BUILD_ENV_VARS: ${{ inputs.build-env-vars }}
           BUILD_SCRIPT: ${{ inputs.build-script }}
           EVIDENCE_ARTIFACT_NAME: ${{ inputs.evidence-artifact-name }}
           EVIDENCE_PATH: ${{ inputs.evidence-path }}
           FIREBASE_CONFIG: ${{ inputs.firebase-config }}
-          FIREBASE_PROJECT_ID: ${{ inputs.firebase-project-id }}
+          FIREBASE_PROJECT_ID: ${{ inputs.firebase-project-id || vars.FIREBASE_PROJECT_ID }}
           FIREBASE_TOOLS_VERSION: ${{ inputs.firebase-tools-version }}
           HOSTING_SITE: ${{ inputs.hosting-site }}
           NODE_VERSION: ${{ inputs.node-version }}
           PUBLIC_DIRECTORY: ${{ inputs.public-directory }}
-          SERVICE_ACCOUNT: ${{ inputs.service-account }}
+          SERVICE_ACCOUNT: ${{ inputs.service-account || vars.FIREBASE_SERVICE_ACCOUNT }}
           WORKING_DIRECTORY: ${{ inputs.working-directory }}
-          WORKLOAD_IDENTITY_PROVIDER: ${{ inputs.workload-identity-provider }}
+          WORKLOAD_IDENTITY_PROVIDER: ${{ inputs.workload-identity-provider || vars.FIREBASE_WORKLOAD_IDENTITY_PROVIDER }}
         run: |
           set -euo pipefail
           safe_path() {
@@ -145,6 +162,18 @@ jobs:
               exit 1
             fi
           done <<< "${BUILD_ENV}"
+          while IFS= read -r line; do
+            [[ -z "${line}" ]] && continue
+            if [[ ! "${line}" =~ ^VITE_[A-Z0-9_]{1,64}=[A-Za-z_][A-Za-z0-9_]{0,99}$ ]]; then
+              echo "build-env-vars entries must be VITE_NAME=VARIABLE_NAME."
+              exit 1
+            fi
+          done <<< "${BUILD_ENV_VARS}"
+          {
+            echo "firebase-project-id=${FIREBASE_PROJECT_ID}"
+            echo "service-account=${SERVICE_ACCOUNT}"
+            echo "workload-identity-provider=${WORKLOAD_IDENTITY_PROVIDER}"
+          } >> "${GITHUB_OUTPUT}"
 
       - name: Check out source
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -166,13 +195,25 @@ jobs:
         working-directory: ${{ inputs.working-directory }}
         env:
           BUILD_ENV: ${{ inputs.build-env }}
+          BUILD_ENV_VARS: ${{ inputs.build-env-vars }}
           BUILD_SCRIPT: ${{ inputs.build-script }}
+          CONFIG_VARS: ${{ toJSON(vars) }}
         run: |
           set -euo pipefail
           while IFS= read -r line; do
             [[ -z "${line}" ]] && continue
             export "${line?}"
           done <<< "${BUILD_ENV}"
+          while IFS= read -r line; do
+            [[ -z "${line}" ]] && continue
+            name="${line%%=*}"
+            value="$(jq -r --arg variable "${line#*=}" '.[$variable] // ""' <<< "${CONFIG_VARS}")"
+            if [[ ! "${value}" =~ ^[A-Za-z0-9._:/@%+=,-]{0,512}$ ]]; then
+              echo "The variable for ${name} must be a URL-safe value."
+              exit 1
+            fi
+            export "${name}=${value}"
+          done <<< "${BUILD_ENV_VARS}"
           npm run "${BUILD_SCRIPT}"
 
       - name: Download evidence
@@ -185,15 +226,15 @@ jobs:
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
-          workload_identity_provider: ${{ inputs.workload-identity-provider }}
-          service_account: ${{ inputs.service-account }}
+          workload_identity_provider: ${{ steps.settings.outputs.workload-identity-provider }}
+          service_account: ${{ steps.settings.outputs.service-account }}
 
       - name: Deploy to Firebase Hosting
         shell: bash
         working-directory: ${{ inputs.working-directory }}
         env:
           FIREBASE_CONFIG: ${{ inputs.firebase-config }}
-          FIREBASE_PROJECT_ID: ${{ inputs.firebase-project-id }}
+          FIREBASE_PROJECT_ID: ${{ steps.settings.outputs.firebase-project-id }}
           FIREBASE_TOOLS_VERSION: ${{ inputs.firebase-tools-version }}
           HOSTING_SITE: ${{ inputs.hosting-site }}
         run: |

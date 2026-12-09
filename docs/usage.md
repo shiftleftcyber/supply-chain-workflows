@@ -315,12 +315,18 @@ jobs:
       build-script: build
       build-env: |
         VITE_APP_ENV=prod
-      firebase-project-id: example-project
+      build-env-vars: |
+        VITE_API_URL=API_URL
       hosting-site: example-site
-      workload-identity-provider: ${{ vars.FIREBASE_WORKLOAD_IDENTITY_PROVIDER }}
-      service-account: ${{ vars.FIREBASE_DEPLOY_SERVICE_ACCOUNT }}
       evidence-artifact-name: site-sbom
 ```
+
+Inputs are evaluated in the calling job, which cannot enter a GitHub environment, so `${{ vars.* }}` in `with:` only
+sees repository and organization variables. To keep per-environment settings in the environment, leave
+`firebase-project-id`, `workload-identity-provider` and `service-account` unset and define `FIREBASE_PROJECT_ID`,
+`FIREBASE_WORKLOAD_IDENTITY_PROVIDER` and `FIREBASE_SERVICE_ACCOUNT` as environment variables, and map build settings
+with `build-env-vars` (`VITE_NAME=VARIABLE_NAME`). The deploy job resolves both inside the environment, so environment
+values override repository and organization ones. Unset build variables become empty values.
 
 The workflow never creates Hosting sites; manage them with infrastructure code. `build-env` accepts only `VITE_*`
 variables because every value is compiled into the public site bundle; never pass secrets. The federation binding
