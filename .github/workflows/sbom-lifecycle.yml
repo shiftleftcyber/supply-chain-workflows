@@ -184,7 +184,7 @@ jobs:
           output: ${{ steps.files.outputs.container }}
 
       - name: Sign source SBOM
-        uses: shiftleftcyber/secure-sbom-action@542dffaadd81bc0614947d749720558a399e6454 # v2.4.0
+        uses: shiftleftcyber/secure-sbom-action@409f7aeca228ec31ec2684cd495a83c60ebaba62 # v2.5.0
         with:
           sbom_file: ${{ steps.files.outputs.source }}
           secure_sbom_action: sign_sbom
@@ -192,7 +192,7 @@ jobs:
           secure_sbom_signing_key_id: ${{ inputs.secure-sbom-signing-key-id }}
 
       - name: Sign container SBOM
-        uses: shiftleftcyber/secure-sbom-action@542dffaadd81bc0614947d749720558a399e6454 # v2.4.0
+        uses: shiftleftcyber/secure-sbom-action@409f7aeca228ec31ec2684cd495a83c60ebaba62 # v2.5.0
         with:
           sbom_file: ${{ steps.files.outputs.container }}
           secure_sbom_action: sign_sbom
@@ -200,7 +200,7 @@ jobs:
           secure_sbom_signing_key_id: ${{ inputs.secure-sbom-signing-key-id }}
 
       - name: Verify source SBOM
-        uses: shiftleftcyber/secure-sbom-action@542dffaadd81bc0614947d749720558a399e6454 # v2.4.0
+        uses: shiftleftcyber/secure-sbom-action@409f7aeca228ec31ec2684cd495a83c60ebaba62 # v2.5.0
         with:
           sbom_file: ${{ steps.files.outputs.source-signed }}
           secure_sbom_action: verify_sbom
@@ -208,7 +208,7 @@ jobs:
           secure_sbom_signing_key_id: ${{ inputs.secure-sbom-signing-key-id }}
 
       - name: Verify container SBOM
-        uses: shiftleftcyber/secure-sbom-action@542dffaadd81bc0614947d749720558a399e6454 # v2.4.0
+        uses: shiftleftcyber/secure-sbom-action@409f7aeca228ec31ec2684cd495a83c60ebaba62 # v2.5.0
         with:
           sbom_file: ${{ steps.files.outputs.container-signed }}
           secure_sbom_action: verify_sbom
