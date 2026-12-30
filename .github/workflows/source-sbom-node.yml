@@ -117,7 +117,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ inputs.node-version }}
 
@@ -140,7 +140,7 @@ jobs:
           npx --yes "@cyclonedx/cdxgen@${CDXGEN_VERSION}" "${cdxgen_args[@]}" "${SOURCE_DIRECTORY}"
 
       - name: Sign Node SBOM
-        uses: shiftleftcyber/secure-sbom-action@542dffaadd81bc0614947d749720558a399e6454 # v2.4.0
+        uses: shiftleftcyber/secure-sbom-action@409f7aeca228ec31ec2684cd495a83c60ebaba62 # v2.5.0
         with:
           sbom_file: ${{ steps.files.outputs.unsigned }}
           secure_sbom_action: sign_sbom
@@ -149,7 +149,7 @@ jobs:
           secure_sbom_signing_key_id: ${{ vars.SECURE_SBOM_SIGNING_KEY_ID }}
 
       - name: Verify signed Node SBOM
-        uses: shiftleftcyber/secure-sbom-action@542dffaadd81bc0614947d749720558a399e6454 # v2.4.0
+        uses: shiftleftcyber/secure-sbom-action@409f7aeca228ec31ec2684cd495a83c60ebaba62 # v2.5.0
         with:
           sbom_file: ${{ steps.files.outputs.signed }}
           secure_sbom_action: verify_sbom
